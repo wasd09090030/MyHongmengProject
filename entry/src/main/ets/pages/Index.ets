@@ -17,7 +17,7 @@ import { common } from '@kit.AbilityKit';
 struct Index {
   @State currentTabIndex: number = 0;
   @Provide('switchToTimerSignal') switchToTimerSignal: number = 0; // 使用数字信号触发切换
-  @Provide('taskUpdateSignal') taskUpdateSignal: number = 0; // 任务更新信号
+  @Provide('taskUpdateSignal') taskUpdateSignal: number = 0; // 任务更新信号 - 改用@Provide
   @State dataLoaded: boolean = false; // 数据加载状态
 
   aboutToAppear() {
@@ -49,8 +49,7 @@ struct Index {
   // 通知任务列表更新
   notifyTaskUpdate() {
     this.taskUpdateSignal++;
-    // 保存数据
-    AppState.saveAllData();
+    console.info('Index: notifyTaskUpdate called, taskUpdateSignal = ' + this.taskUpdateSignal);
   }
 
   build() {
@@ -66,7 +65,7 @@ struct Index {
       .tabBar(this.TabBuilder(1, '专注任务', $r('sys.symbol.checkmark_circle_fill')))
 
       TabContent() {
-        ReviewPage({ updateSignal: this.taskUpdateSignal });
+        ReviewPage();
       }
       .tabBar(this.TabBuilder(2, '回顾分析', $r('sys.symbol.satellite_map_fill')))
     }

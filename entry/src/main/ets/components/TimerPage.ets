@@ -451,7 +451,11 @@ export struct TimerPage {
       AppState.tasks = AppState.tasks.filter(t => t.id !== task.id);
       AppState.currentTask = null;
       this.currentTask = null; // 清除响应式状态
-      this.onTaskComplete(); // 通知任务列表更新
+      
+      // 先保存数据
+      AppState.saveAllData();
+      // 再通知UI更新
+      this.onTaskComplete();
     }
   }
 
@@ -471,7 +475,11 @@ export struct TimerPage {
       AppState.tasks = AppState.tasks.filter(t => t.id !== task.id);
       AppState.currentTask = null;
       this.currentTask = null; // 清除响应式状态
-      this.onTaskComplete(); // 通知任务列表更新
+      
+      // 先保存数据
+      AppState.saveAllData();
+      // 再通知UI更新
+      this.onTaskComplete();
     }
   }
 
@@ -490,7 +498,11 @@ export struct TimerPage {
       AppState.tasks = AppState.tasks.filter(t => t.id !== task.id);
       AppState.currentTask = null;
       this.currentTask = null;
-      this.onTaskComplete(); // 通知任务列表更新
+      
+      // 先保存数据
+      AppState.saveAllData();
+      // 再通知UI更新
+      this.onTaskComplete();
     }
     
     // 重置计时器

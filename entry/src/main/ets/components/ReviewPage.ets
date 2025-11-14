@@ -13,20 +13,43 @@ export struct ReviewPage {
   @State filterMode: 'all' | 'week' | 'month' = 'all';
   @State selectedTab: number = 0; // 0: 成就, 1: 历史
   
-  // 监听任务更新信号 - 用于触发UI刷新
-  @Prop @Watch('onUpdateSignalChange') updateSignal: number = 0;
+  // 监听任务更新信号 - 改用@Consume从父组件接收
+  @Consume('taskUpdateSignal') @Watch('onUpdateSignalChange') taskUpdateSignal: number;
   
-  // 本地刷新标记
-  @State refreshFlag: number = 0;
+  // 本地响应式统计数据
+  @State totalTime: string = '0.0';
+  @State completedCount: number = 0;
+  @State averageTime: string = '0';
+  @State efficiencyRate: string = '0';
+  
+  // 已完成任务的本地副本 - 用于ForEach渲染
+  @State completedTasksList: TaskItem[] = [];
+  
+  // 强制刷新标记
+  @State forceRefresh: number = 0;
 
   aboutToAppear() {
     console.info('ReviewPage: aboutToAppear, completed tasks count: ' + AppState.completedTasks.length);
+    this.updateAllStatistics();
   }
 
   // 当更新信号变化时触发刷新
   onUpdateSignalChange() {
-    console.info('ReviewPage: updateSignal changed to ' + this.updateSignal);
-    this.refreshFlag++; // 触发UI刷新
+    console.info('ReviewPage: onUpdateSignalChange triggered, taskUpdateSignal = ' + this.taskUpdateSignal);
+    console.info('ReviewPage: Before update - completedTasks.length = ' + AppState.completedTasks.length);
+    this.updateAllStatistics();
+    console.info('ReviewPage: After update - totalTime = ' + this.totalTime + ', completedCount = ' + this.completedCount);
+  }
+
+  // 更新所有统计数据
+  updateAllStatistics(): void {
+    this.totalTime = this.calculateTotalTime();
+    this.completedCount = AppState.completedTasks.length;
+    this.averageTime = this.calculateAverageTime();
+    this.efficiencyRate = this.calculateEfficiencyRate();
+    this.completedTasksList = AppState.completedTasks.slice(); // 创建新数组触发ForEach更新
+    this.forceRefresh++; // 触发强制刷新
+    console.info('ReviewPage: Statistics updated - totalTime=' + this.totalTime + ', count=' + this.completedCount + ', forceRefresh=' + this.forceRefresh);
   }
 
   build() {
@@ -53,7 +76,7 @@ export struct ReviewPage {
         .layoutWeight(1)
 
         // 成就徽章
-        if (AppState.completedTasks.length >= 10) {
+        if (this.completedTasksList.length >= 10) {
           Column() {
             SymbolGlyph($r('sys.symbol.line_below_arrowtriangle_up_circle_fill'))
               .fontSize(32)
@@ -114,6 +137,28 @@ export struct ReviewPage {
   AchievementView() {
     Scroll() {
       Column({ space: 16 }) {
+        // 刷新按钮
+        Row({ space: 12 }) {
+          Blank()
+          Button() {
+            Row({ space: 6 }) {
+              SymbolGlyph($r('sys.symbol.arrow_clockwise'))
+                .fontSize(18)
+              Text('刷新统计')
+                .fontSize(14)
+                .fontColor('#ff2a89e7')
+            }
+          }
+          .height(36)
+          .padding({ left: 16, right: 16 })
+          .backgroundColor('#F1F3F5')
+          .borderRadius(18)
+          .onClick(() => {
+            this.updateAllStatistics();
+          })
+        }
+        .width('100%')
+
         // 核心统计卡片 - 大卡片样式
         this.HeroStatCard();
 
@@ -180,7 +225,7 @@ export struct ReviewPage {
       }
 
       // 清除数据按钮
-      if (AppState.completedTasks.length > 0) {
+      if (this.completedTasksList.length > 0) {
         Button({ type: ButtonType.Normal }) {
           Row({ space: 8 }) {
             SymbolGlyph($r('sys.symbol.trash'))
@@ -199,7 +244,7 @@ export struct ReviewPage {
         .onClick(() => {
           AppState.completedTasks = [];
           AppState.saveAllData();
-          this.refreshFlag++;
+          this.updateAllStatistics(); // 更新统计数据
         })
       }
     }
@@ -233,7 +278,7 @@ export struct ReviewPage {
             .fontColor('#FFFFFF99')
           
           Row({ space: 4 }) {
-            Text(this.getTotalTime())
+            Text(this.totalTime)
               .fontSize(48)
               .fontWeight(FontWeight.Bold)
               .fontColor(Color.White)
@@ -258,17 +303,17 @@ export struct ReviewPage {
         .margin({ top: 20, bottom: 16 })
 
       Row() {
-        this.MiniStatItem('完成任务', AppState.completedTasks.length.toString(), '个', 'checkmark_seal_fill')
+        this.MiniStatItem('完成任务', this.completedCount.toString(), '个', 'checkmark_seal_fill')
         Divider()
           .vertical(true)
           .height(40)
           .color('#FFFFFF22')
-        this.MiniStatItem('平均时长', this.getAverageTime(), '分钟', 'timer')
+        this.MiniStatItem('平均时长', this.averageTime, '分钟', 'timer')
         Divider()
           .vertical(true)
           .height(40)
           .color('#FFFFFF22')
-        this.MiniStatItem('效率指数', this.getEfficiencyRate(), '%', 'bolt_fill')
+        this.MiniStatItem('效率指数', this.efficiencyRate, '%', 'bolt_fill')
       }
       .width('100%')
       .justifyContent(FlexAlign.SpaceEvenly)
@@ -285,7 +330,7 @@ export struct ReviewPage {
       color: '#007DFF33',
       offsetY: 8
     })
-    .visibility(this.refreshFlag >= 0 ? Visibility.Visible : Visibility.None)
+    .opacity(this.forceRefresh >= 0 ? 1 : 0) // 使用 forceRefresh 触发重新渲染
   }
 
   @Builder
@@ -435,13 +480,13 @@ export struct ReviewPage {
 
       Grid() {
         GridItem() {
-          this.BadgeItem('首次专注', 'flame_fill', AppState.completedTasks.length >= 1, '#FF6B6B')
+          this.BadgeItem('首次专注', 'flame_fill', this.completedTasksList.length >= 1, '#FF6B6B')
         }
         GridItem() {
           this.BadgeItem('连续7天', 'calendar_badge_clock', false, '#4ECDC4')
         }
         GridItem() {
-          this.BadgeItem('时间大师', 'clock_fill', AppState.completedTasks.length >= 10, '#FFD700')
+          this.BadgeItem('时间大师', 'clock_fill', this.completedTasksList.length >= 10, '#FFD700')
         }
         GridItem() {
           this.BadgeItem('效率之王', 'bolt_fill', this.getOnTimeCount() >= 5, '#007DFF')
@@ -492,7 +537,7 @@ export struct ReviewPage {
           .fontSize(32)
           .fontColor([this.getEfficiencyColor(task)])
         
-        Text(`#${AppState.completedTasks.length - index}`)
+        Text(`#${this.completedTasksList.length - index}`)
           .fontSize(12)
           .fontColor('#999999')
       }
@@ -568,19 +613,19 @@ export struct ReviewPage {
     Column() {
       Grid() {
         GridItem() {
-          this.StatCard('总时长', this.getTotalTime(), '小时')
+          this.StatCard('总时长', this.totalTime, '小时')
         }
 
         GridItem() {
-          this.StatCard('任务数', AppState.completedTasks.length.toString(), '个')
+          this.StatCard('任务数', this.completedCount.toString(), '个')
         }
 
         GridItem() {
-          this.StatCard('平均时长', this.getAverageTime(), '分钟')
+          this.StatCard('平均时长', this.averageTime, '分钟')
         }
 
         GridItem() {
-          this.StatCard('效率指数', this.getEfficiencyRate(), '%')
+          this.StatCard('效率指数', this.efficiencyRate, '%')
         }
       }
       .columnsTemplate('1fr 1fr')
@@ -592,7 +637,6 @@ export struct ReviewPage {
     }
     .width('100%')
     .margin({ bottom: 20 })
-    .visibility(this.refreshFlag >= 0 ? Visibility.Visible : Visibility.None) // 使用refreshFlag触发更新
   }
 
   @Builder
@@ -688,7 +732,7 @@ export struct ReviewPage {
 
   // 获取激励文案
   getMotivationalText(): string {
-    const count = AppState.completedTasks.length;
+    const count = this.completedTasksList.length;
     if (count === 0) return '开始你的专注之旅';
     if (count < 5) return '很好的开始,继续保持!';
     if (count < 10) return '专注力正在养成中';
@@ -708,7 +752,7 @@ export struct ReviewPage {
     const now = Date.now();
     const dayMs = 24 * 60 * 60 * 1000;
 
-    AppState.completedTasks.forEach(task => {
+    this.completedTasksList.forEach(task => {
       const elapsed = now - (task.completedTime || 0);
       const hours = (task.actualTime || 0) / 3600;
 
@@ -738,14 +782,14 @@ export struct ReviewPage {
 
   // 获取效率统计
   getAheadCount(): number {
-    return AppState.completedTasks.filter(t => {
+    return this.completedTasksList.filter(t => {
       if (!t.actualTime) return false;
       return t.estimatedTime / t.actualTime > 1.1;
     }).length;
   }
 
   getOnTimeCount(): number {
-    return AppState.completedTasks.filter(t => {
+    return this.completedTasksList.filter(t => {
       if (!t.actualTime) return false;
       const ratio = t.estimatedTime / t.actualTime;
       return ratio >= 0.9 && ratio <= 1.1;
@@ -753,7 +797,7 @@ export struct ReviewPage {
   }
 
   getDelayedCount(): number {
-    return AppState.completedTasks.filter(t => {
+    return this.completedTasksList.filter(t => {
       if (!t.actualTime) return false;
       return t.estimatedTime / t.actualTime < 0.9;
     }).length;
@@ -768,35 +812,36 @@ export struct ReviewPage {
     return '提前';
   }
 
-  // 辅助方法 - 直接从 AppState.completedTasks 计算
+  // 辅助方法 - 从本地副本获取过滤后的任务
   getFilteredTasks(): TaskItem[] {
     const now = Date.now();
     const dayMs = 24 * 60 * 60 * 1000;
 
     switch (this.filterMode) {
       case 'week':
-        return AppState.completedTasks.filter(t => now - (t.completedTime || 0) <= 7 * dayMs);
+        return this.completedTasksList.filter(t => now - (t.completedTime || 0) <= 7 * dayMs);
       case 'month':
-        return AppState.completedTasks.filter(t => now - (t.completedTime || 0) <= 30 * dayMs);
+        return this.completedTasksList.filter(t => now - (t.completedTime || 0) <= 30 * dayMs);
       default:
-        return AppState.completedTasks;
+        return this.completedTasksList;
     }
   }
 
-  getTotalTime(): string {
+  // 计算方法 - 返回计算结果供@State变量使用
+  calculateTotalTime(): string {
     const totalSeconds = AppState.completedTasks.reduce((sum, task) =>
       sum + (task.actualTime || 0), 0);
     return (totalSeconds / 3600).toFixed(1);
   }
 
-  getAverageTime(): string {
+  calculateAverageTime(): string {
     if (AppState.completedTasks.length === 0) return '0';
     const totalSeconds = AppState.completedTasks.reduce((sum, task) =>
       sum + (task.actualTime || 0), 0);
     return Math.floor(totalSeconds / AppState.completedTasks.length / 60).toString();
   }
 
-  getEfficiencyRate(): string {
+  calculateEfficiencyRate(): string {
     if (AppState.completedTasks.length === 0) return '0';
     let totalEfficiency = 0;
     AppState.completedTasks.forEach(task => {
@@ -805,6 +850,19 @@ export struct ReviewPage {
       }
     });
     return (totalEfficiency / AppState.completedTasks.length).toFixed(0);
+  }
+
+  // 保留旧的getter方法用于StatisticsSummary(如果还在使用)
+  getTotalTime(): string {
+    return this.totalTime;
+  }
+
+  getAverageTime(): string {
+    return this.averageTime;
+  }
+
+  getEfficiencyRate(): string {
+    return this.efficiencyRate;
   }
 
   getEfficiencyColor(task: TaskItem): ResourceColor {
