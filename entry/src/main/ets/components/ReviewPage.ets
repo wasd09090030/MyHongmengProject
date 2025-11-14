@@ -1,149 +1,566 @@
 import { TaskItem, AppState } from '../models/TaskModel';
 
+// 时间分布数据接口
+interface TimeDistributionItem {
+  label: string;
+  hours: number;
+  color: string;
+}
+
 // ==================== P3: 回顾分析页面 ====================
 @Component
 export struct ReviewPage {
-  @State completedTasks: TaskItem[] = AppState.completedTasks;
   @State filterMode: 'all' | 'week' | 'month' = 'all';
-  @State totalTime: string = '0.0';
-  @State taskCount: string = '0';
-  @State averageTime: string = '0';
-  @State efficiencyRate: string = '0';
+  @State selectedTab: number = 0; // 0: 成就, 1: 历史
   
-  // 监听任务更新信号
-  @Consume('taskUpdateSignal') taskUpdateSignal: number;
+  // 监听任务更新信号 - 用于触发UI刷新
+  @Prop @Watch('onUpdateSignalChange') updateSignal: number = 0;
+  
+  // 本地刷新标记
+  @State refreshFlag: number = 0;
 
   aboutToAppear() {
-    this.updateStatistics();
+    console.info('ReviewPage: aboutToAppear, completed tasks count: ' + AppState.completedTasks.length);
   }
 
-  aboutToRecycle(): void {
-    // 组件即将被复用时调用
-    this.completedTasks = AppState.completedTasks.slice();
-    this.updateStatistics();
+  // 当更新信号变化时触发刷新
+  onUpdateSignalChange() {
+    console.info('ReviewPage: updateSignal changed to ' + this.updateSignal);
+    this.refreshFlag++; // 触发UI刷新
   }
 
-  // 重写 build 方法
   build() {
-    // 通过读取 taskUpdateSignal 建立依赖,当它变化时触发重新渲染
-    let signalValue = this.taskUpdateSignal;
-    // 检查数据是否需要更新
-    let needsUpdate = AppState.completedTasks.length !== this.completedTasks.length ||
-                      (AppState.completedTasks.length > 0 && 
-                       AppState.completedTasks[AppState.completedTasks.length - 1] !== 
-                       this.completedTasks[this.completedTasks.length - 1]);
-    
-    if (needsUpdate) {
-      // 使用 setTimeout 异步更新状态,避免在 build 中直接修改状态
-      setTimeout(() => {
-        this.completedTasks = AppState.completedTasks.slice();
-        this.updateStatistics();
-      }, 0);
-    }
-    
     this.buildContent();
   }
 
   @Builder
   buildContent() {
     Column() {
-      // 标题栏
+      // 顶部导航标题
       Row() {
-        Text('回顾分析')
-          .fontSize(28)
-          .fontWeight(FontWeight.Bold)
+        Column() {
+          Text('时间成就')
+            .fontSize(32)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#1A1A1A')
+          
+          Text(this.getMotivationalText())
+            .fontSize(14)
+            .fontColor('#666666')
+            .margin({ top: 4 })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+
+        // 成就徽章
+        if (AppState.completedTasks.length >= 10) {
+          Column() {
+            SymbolGlyph($r('sys.symbol.line_below_arrowtriangle_up_circle_fill'))
+              .fontSize(32)
+              .fontColor(['#FFD700'])
+            Text('专注达人')
+              .fontSize(10)
+              .fontColor('#FFD700')
+          }
+        }
       }
       .width('100%')
-      .padding({ left: 20, right: 20, top: 20, bottom: 10 })
+      .padding({ left: 24, right: 24, top: 20, bottom: 16 })
 
-      // 统计摘要
-      this.StatisticsSummary();
-
-      // 筛选选项
-      Row() {
-        Button('全部')
-          .fontSize(14)
-          .type(this.filterMode === 'all' ? ButtonType.Normal : ButtonType.Capsule)
-          .backgroundColor(this.filterMode === 'all' ? '#007DFF' : '#F1F3F5')
-          .fontColor(this.filterMode === 'all' ? Color.White : Color.Black)
-          .onClick(() => {
-            this.filterMode = 'all';
-          })
-
-        Button('本周')
-          .fontSize(14)
-          .type(this.filterMode === 'week' ? ButtonType.Normal : ButtonType.Capsule)
-          .backgroundColor(this.filterMode === 'week' ? '#007DFF' : '#F1F3F5')
-          .fontColor(this.filterMode === 'week' ? Color.White : Color.Black)
-          .onClick(() => {
-            this.filterMode = 'week';
-          })
-
-        Button('本月')
-          .fontSize(14)
-          .type(this.filterMode === 'month' ? ButtonType.Normal : ButtonType.Capsule)
-          .backgroundColor(this.filterMode === 'month' ? '#007DFF' : '#F1F3F5')
-          .fontColor(this.filterMode === 'month' ? Color.White : Color.Black)
-          .onClick(() => {
-            this.filterMode = 'month';
-          })
-      }
-      .width('90%')
-      .justifyContent(FlexAlign.SpaceEvenly)
-      .margin({ top: 10, bottom: 15 })
-
-      // 历史记录列表
-      if (this.getFilteredTasks().length === 0) {
-        Column() {
-          SymbolGlyph($r('sys.symbol.satellite_map_fill'))
-            .fontSize(80)
-            .fontColor(['#CCCCCC'])
-
-          Text('暂无完成记录')
-            .fontSize(18)
-            .fontColor('#999999')
-            .margin({ top: 20 })
+      // Tab切换
+      Tabs({ index: this.selectedTab }) {
+        TabContent() {
+          this.AchievementView()
         }
-        .width('100%')
-        .layoutWeight(1)
-        .justifyContent(FlexAlign.Center)
-      } else {
-        List({ space: 10 }) {
-          ForEach(this.getFilteredTasks(), (task: TaskItem) => {
-            ListItem() {
-              this.HistoryCard(task);
-            }
-          })
-        }
-        .width('100%')
-        .layoutWeight(1)
-        .padding({ left: 20, right: 20 })
-      }
+        .tabBar(this.TabBuilder(0, '成就', 'trophy_fill'))
 
-      // 清除数据按钮
-      if (this.completedTasks.length > 0) {
-        Button('清除历史数据')
-          .width('90%')
-          .margin({ top: 10, bottom: 20 })
-          .backgroundColor('#FF3B30')
-          .onClick(() => {
-            AppState.completedTasks = [];
-            this.completedTasks = [];
-            this.updateStatistics(); // 更新统计数据
-          })
+        TabContent() {
+          this.HistoryView()
+        }
+        .tabBar(this.TabBuilder(1, '历史', 'clock_arrow_circlepath'))
       }
+      .barMode(BarMode.Fixed)
+      .barPosition(BarPosition.Start)
+      .onChange((index: number) => {
+        this.selectedTab = index;
+      })
+      .layoutWeight(1)
+      .width('100%')
     }
     .width('100%')
     .height('100%')
     .backgroundColor('#F5F5F5')
   }
 
-  // 更新统计数据
-  updateStatistics() {
-    this.totalTime = this.getTotalTime();
-    this.taskCount = this.completedTasks.length.toString();
-    this.averageTime = this.getAverageTime();
-    this.efficiencyRate = this.getEfficiencyRate();
+  // 自定义Tab标签
+  @Builder
+  TabBuilder(index: number, title: string, icon: string) {
+    Column({ space: 4 }) {
+      SymbolGlyph($r(`sys.symbol.${icon}`))
+        .fontSize(24)
+        .fontColor([this.selectedTab === index ? '#007DFF' : '#999999'])
+      
+      Text(title)
+        .fontSize(12)
+        .fontColor(this.selectedTab === index ? '#007DFF' : '#999999')
+    }
+    .width('100%')
+    .height(56)
+    .justifyContent(FlexAlign.Center)
+  }
+
+  // 成就视图
+  @Builder
+  AchievementView() {
+    Scroll() {
+      Column({ space: 16 }) {
+        // 核心统计卡片 - 大卡片样式
+        this.HeroStatCard();
+
+        // 时间分布图
+        this.TimeDistributionChart();
+
+        // 效率趋势
+        this.EfficiencyTrendCard();
+
+        // 成就徽章墙
+        this.AchievementBadges();
+      }
+      .width('100%')
+      .padding({ left: 20, right: 20, top: 12, bottom: 20 })
+    }
+    .width('100%')
+    .height('100%')
+    .scrollBar(BarState.Off)
+  }
+
+  // 历史视图
+  @Builder
+  HistoryView() {
+    Column() {
+      // 筛选选项
+      Row({ space: 12 }) {
+        this.FilterChip('全部', 'all')
+        this.FilterChip('本周', 'week')
+        this.FilterChip('本月', 'month')
+      }
+      .width('100%')
+      .padding({ left: 20, right: 20, top: 12, bottom: 12 })
+
+      // 历史记录列表
+      if (this.getFilteredTasks().length === 0) {
+        Column({ space: 16 }) {
+          SymbolGlyph($r('sys.symbol.calendar_badge_clock'))
+            .fontSize(80)
+            .fontColor(['#CCCCCC'])
+
+          Text('暂无完成记录')
+            .fontSize(18)
+            .fontColor('#999999')
+          
+          Text('完成任务后会显示在这里')
+            .fontSize(14)
+            .fontColor('#BBBBBB')
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .justifyContent(FlexAlign.Center)
+      } else {
+        List({ space: 12 }) {
+          ForEach(this.getFilteredTasks(), (task: TaskItem, index: number) => {
+            ListItem() {
+              this.EnhancedHistoryCard(task, index)
+            }
+          })
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .padding({ left: 20, right: 20, bottom: 12 })
+        .scrollBar(BarState.Auto)
+      }
+
+      // 清除数据按钮
+      if (AppState.completedTasks.length > 0) {
+        Button({ type: ButtonType.Normal }) {
+          Row({ space: 8 }) {
+            SymbolGlyph($r('sys.symbol.trash'))
+              .fontSize(16)
+              .fontColor([Color.White])
+            Text('清除所有历史')
+              .fontSize(14)
+              .fontColor(Color.White)
+          }
+        }
+        .width('90%')
+        .height(44)
+        .margin({ top: 8, bottom: 20 })
+        .backgroundColor('#FF3B30')
+        .borderRadius(12)
+        .onClick(() => {
+          AppState.completedTasks = [];
+          AppState.saveAllData();
+          this.refreshFlag++;
+        })
+      }
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  // 筛选按钮
+  @Builder
+  FilterChip(label: string, mode: 'all' | 'week' | 'month') {
+    Button(label)
+      .fontSize(14)
+      .height(36)
+      .padding({ left: 20, right: 20 })
+      .backgroundColor(this.filterMode === mode ? '#007DFF' : '#F1F3F5')
+      .fontColor(this.filterMode === mode ? Color.White : '#666666')
+      .borderRadius(18)
+      .onClick(() => {
+        this.filterMode = mode;
+      })
+  }
+
+  // 主统计卡片 - 英雄卡片
+  @Builder
+  HeroStatCard() {
+    Column() {
+      Row() {
+        Column({ space: 8 }) {
+          Text('累计专注时长')
+            .fontSize(14)
+            .fontColor('#FFFFFF99')
+          
+          Row({ space: 4 }) {
+            Text(this.getTotalTime())
+              .fontSize(48)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(Color.White)
+            Text('小时')
+              .fontSize(16)
+              .fontColor('#FFFFFFCC')
+              .margin({ top: 20 })
+          }
+          .alignItems(VerticalAlign.Bottom)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+
+        SymbolGlyph($r('sys.symbol.clock_fill'))
+          .fontSize(80)
+          .fontColor(['#FFFFFF33'])
+      }
+      .width('100%')
+
+      Divider()
+        .color('#FFFFFF22')
+        .margin({ top: 20, bottom: 16 })
+
+      Row() {
+        this.MiniStatItem('完成任务', AppState.completedTasks.length.toString(), '个', 'checkmark_seal_fill')
+        Divider()
+          .vertical(true)
+          .height(40)
+          .color('#FFFFFF22')
+        this.MiniStatItem('平均时长', this.getAverageTime(), '分钟', 'timer')
+        Divider()
+          .vertical(true)
+          .height(40)
+          .color('#FFFFFF22')
+        this.MiniStatItem('效率指数', this.getEfficiencyRate(), '%', 'bolt_fill')
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.SpaceEvenly)
+    }
+    .width('100%')
+    .padding(24)
+    .borderRadius(20)
+    .linearGradient({
+      angle: 135,
+      colors: [[0x007DFF, 0.0], [0x0A59DA, 1.0]]
+    })
+    .shadow({
+      radius: 20,
+      color: '#007DFF33',
+      offsetY: 8
+    })
+    .visibility(this.refreshFlag >= 0 ? Visibility.Visible : Visibility.None)
+  }
+
+  @Builder
+  MiniStatItem(title: string, value: string, unit: string, icon: string) {
+    Column({ space: 8 }) {
+      SymbolGlyph($r(`sys.symbol.${icon}`))
+        .fontSize(24)
+        .fontColor(['#FFFFFFCC'])
+      
+      Text(title)
+        .fontSize(12)
+        .fontColor('#FFFFFF99')
+      
+      Row({ space: 2 }) {
+        Text(value)
+          .fontSize(20)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(Color.White)
+        Text(unit)
+          .fontSize(12)
+          .fontColor('#FFFFFFCC')
+      }
+    }
+    .layoutWeight(1)
+  }
+
+  // 时间分布图
+  @Builder
+  TimeDistributionChart() {
+    Column({ space: 12 }) {
+      Row() {
+        Text('时间分布')
+          .fontSize(18)
+          .fontWeight(FontWeight.Bold)
+        Blank()
+        SymbolGlyph($r('sys.symbol.doc_text_fill'))
+          .fontSize(20)
+          .fontColor(['#007DFF'])
+      }
+      .width('100%')
+
+      // 简单的柱状图可视化
+      Column({ space: 8 }) {
+        ForEach(this.getTimeDistribution(), (item: TimeDistributionItem) => {
+          Row({ space: 12 }) {
+            Text(item.label)
+              .fontSize(14)
+              .fontColor('#666666')
+              .width(60)
+            
+            Stack({ alignContent: Alignment.Start }) {
+              // 背景条
+              Row()
+                .width('100%')
+                .height(24)
+                .backgroundColor('#F0F0F0')
+                .borderRadius(12)
+              
+              // 数据条
+              Row()
+                .width(`${Math.min(item.hours / this.getMaxHours() * 100, 100)}%`)
+                .height(24)
+                .backgroundColor(item.color)
+                .borderRadius(12)
+              
+              Text(`${item.hours.toFixed(1)}h`)
+                .fontSize(12)
+                .fontColor(Color.White)
+                .fontWeight(FontWeight.Medium)
+                .margin({ left: 12 })
+            }
+            .layoutWeight(1)
+            .height(24)
+          }
+          .width('100%')
+        })
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .padding(20)
+    .backgroundColor(Color.White)
+    .borderRadius(16)
+  }
+
+  // 效率趋势卡片
+  @Builder
+  EfficiencyTrendCard() {
+    Column({ space: 16 }) {
+      Row() {
+        Text('效率分析')
+          .fontSize(18)
+          .fontWeight(FontWeight.Bold)
+        Blank()
+        SymbolGlyph($r('sys.symbol.text_clipboard'))
+          .fontSize(20)
+          .fontColor(['#34C759'])
+      }
+      .width('100%')
+
+      Row() {
+        this.EfficiencyStatItem('超预期完成', this.getAheadCount(), '#007DFF')
+        this.EfficiencyStatItem('准时完成', this.getOnTimeCount(), '#34C759')
+        this.EfficiencyStatItem('延时完成', this.getDelayedCount(), '#FF9500')
+      }
+      .width('100%')
+      .justifyContent(FlexAlign.SpaceBetween)
+    }
+    .width('100%')
+    .padding(20)
+    .backgroundColor(Color.White)
+    .borderRadius(16)
+  }
+
+  @Builder
+  EfficiencyStatItem(label: string, count: number, color: string) {
+    Column({ space: 8 }) {
+      Text(count.toString())
+        .fontSize(28)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(color)
+      
+      Text(label)
+        .fontSize(12)
+        .fontColor('#666666')
+    }
+    .layoutWeight(1)
+    .padding(12)
+    .backgroundColor('#F8F8F8')
+    .borderRadius(12)
+  }
+
+  // 成就徽章墙
+  @Builder
+  AchievementBadges() {
+    Column({ space: 12 }) {
+      Row() {
+        Text('成就徽章')
+          .fontSize(18)
+          .fontWeight(FontWeight.Bold)
+        Blank()
+        SymbolGlyph($r('sys.symbol.rosette'))
+          .fontSize(20)
+          .fontColor(['#FFD700'])
+      }
+      .width('100%')
+
+      Grid() {
+        GridItem() {
+          this.BadgeItem('首次专注', 'flame_fill', AppState.completedTasks.length >= 1, '#FF6B6B')
+        }
+        GridItem() {
+          this.BadgeItem('连续7天', 'calendar_badge_clock', false, '#4ECDC4')
+        }
+        GridItem() {
+          this.BadgeItem('时间大师', 'clock_fill', AppState.completedTasks.length >= 10, '#FFD700')
+        }
+        GridItem() {
+          this.BadgeItem('效率之王', 'bolt_fill', this.getOnTimeCount() >= 5, '#007DFF')
+        }
+      }
+      .columnsTemplate('1fr 1fr')
+      .rowsTemplate('1fr 1fr')
+      .columnsGap(12)
+      .rowsGap(12)
+      .width('100%')
+      .height(200)
+    }
+    .width('100%')
+    .padding(20)
+    .backgroundColor(Color.White)
+    .borderRadius(16)
+  }
+
+  @Builder
+  BadgeItem(title: string, icon: string, unlocked: boolean, color: string) {
+    Column({ space: 8 }) {
+      SymbolGlyph($r(`sys.symbol.${icon}`))
+        .fontSize(40)
+        .fontColor([unlocked ? color : '#CCCCCC'])
+        .opacity(unlocked ? 1 : 0.3)
+      
+      Text(title)
+        .fontSize(12)
+        .fontColor(unlocked ? '#333333' : '#CCCCCC')
+        .fontWeight(unlocked ? FontWeight.Medium : FontWeight.Normal)
+    }
+    .width('100%')
+    .height('100%')
+    .padding(12)
+    .backgroundColor(unlocked ? '#F8F8F8' : '#FAFAFA')
+    .borderRadius(12)
+    .border({ width: unlocked ? 2 : 1, color: unlocked ? color : '#EEEEEE' })
+    .justifyContent(FlexAlign.Center)
+  }
+
+  // 增强版历史卡片
+  @Builder
+  EnhancedHistoryCard(task: TaskItem, index: number) {
+    Row({ space: 16 }) {
+      // 序号和图标
+      Column({ space: 4 }) {
+        SymbolGlyph($r('sys.symbol.checkmark_circle_fill'))
+          .fontSize(32)
+          .fontColor([this.getEfficiencyColor(task)])
+        
+        Text(`#${AppState.completedTasks.length - index}`)
+          .fontSize(12)
+          .fontColor('#999999')
+      }
+
+      Column({ space: 12 }) {
+        // 任务名称和时间
+        Row() {
+          Text(task.name)
+            .fontSize(16)
+            .fontWeight(FontWeight.Medium)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .layoutWeight(1)
+          
+          Text(this.formatDate(task.completedTime!))
+            .fontSize(12)
+            .fontColor('#999999')
+        }
+        .width('100%')
+
+        // 时间对比和效率标签
+        Row({ space: 12 }) {
+          Row({ space: 4 }) {
+            SymbolGlyph($r('sys.symbol.clock'))
+              .fontSize(14)
+              .fontColor(['#666666'])
+            Text(`${Math.floor(task.estimatedTime / 60)}分`)
+              .fontSize(13)
+              .fontColor('#666666')
+          }
+
+          SymbolGlyph($r('sys.symbol.arrow_right'))
+            .fontSize(12)
+            .fontColor(['#CCCCCC'])
+
+          Row({ space: 4 }) {
+            SymbolGlyph($r('sys.symbol.timer'))
+              .fontSize(14)
+              .fontColor([this.getEfficiencyColor(task)])
+            Text(`${Math.floor((task.actualTime || 0) / 60)}分`)
+              .fontSize(13)
+              .fontColor(this.getEfficiencyColor(task))
+              .fontWeight(FontWeight.Medium)
+          }
+
+          Blank()
+
+          // 效率标签
+          Text(this.getEfficiencyLabel(task))
+            .fontSize(11)
+            .fontColor(Color.White)
+            .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+            .backgroundColor(this.getEfficiencyColor(task))
+            .borderRadius(8)
+        }
+        .width('100%')
+      }
+      .layoutWeight(1)
+    }
+    .width('100%')
+    .padding(16)
+    .backgroundColor(Color.White)
+    .borderRadius(16)
+    .shadow({
+      radius: 8,
+      color: '#00000008',
+      offsetY: 2
+    })
   }
 
   @Builder
@@ -151,19 +568,19 @@ export struct ReviewPage {
     Column() {
       Grid() {
         GridItem() {
-          this.StatCard('总时长', this.totalTime, '小时')
+          this.StatCard('总时长', this.getTotalTime(), '小时')
         }
 
         GridItem() {
-          this.StatCard('任务数', this.taskCount, '个')
+          this.StatCard('任务数', AppState.completedTasks.length.toString(), '个')
         }
 
         GridItem() {
-          this.StatCard('平均时长', this.averageTime, '分钟')
+          this.StatCard('平均时长', this.getAverageTime(), '分钟')
         }
 
         GridItem() {
-          this.StatCard('效率指数', this.efficiencyRate, '%')
+          this.StatCard('效率指数', this.getEfficiencyRate(), '%')
         }
       }
       .columnsTemplate('1fr 1fr')
@@ -175,6 +592,7 @@ export struct ReviewPage {
     }
     .width('100%')
     .margin({ bottom: 20 })
+    .visibility(this.refreshFlag >= 0 ? Visibility.Visible : Visibility.None) // 使用refreshFlag触发更新
   }
 
   @Builder
@@ -268,43 +686,125 @@ export struct ReviewPage {
     .borderRadius(12)
   }
 
-  // 辅助方法
+  // 获取激励文案
+  getMotivationalText(): string {
+    const count = AppState.completedTasks.length;
+    if (count === 0) return '开始你的专注之旅';
+    if (count < 5) return '很好的开始,继续保持!';
+    if (count < 10) return '专注力正在养成中';
+    if (count < 20) return '你已经是时间管理高手了!';
+    return '坚持让你成为更好的自己';
+  }
+
+  // 获取时间分布数据
+  getTimeDistribution(): TimeDistributionItem[] {
+    const distribution: TimeDistributionItem[] = [
+      { label: '今天', hours: 0, color: '#007DFF' },
+      { label: '昨天', hours: 0, color: '#5AC8FA' },
+      { label: '本周', hours: 0, color: '#34C759' },
+      { label: '本月', hours: 0, color: '#FF9500' }
+    ];
+
+    const now = Date.now();
+    const dayMs = 24 * 60 * 60 * 1000;
+
+    AppState.completedTasks.forEach(task => {
+      const elapsed = now - (task.completedTime || 0);
+      const hours = (task.actualTime || 0) / 3600;
+
+      if (elapsed < dayMs) {
+        distribution[0].hours += hours;
+        distribution[2].hours += hours;
+        distribution[3].hours += hours;
+      } else if (elapsed < 2 * dayMs) {
+        distribution[1].hours += hours;
+        distribution[2].hours += hours;
+        distribution[3].hours += hours;
+      } else if (elapsed < 7 * dayMs) {
+        distribution[2].hours += hours;
+        distribution[3].hours += hours;
+      } else if (elapsed < 30 * dayMs) {
+        distribution[3].hours += hours;
+      }
+    });
+
+    return distribution;
+  }
+
+  getMaxHours(): number {
+    const dist = this.getTimeDistribution();
+    return Math.max(...dist.map(d => d.hours), 1);
+  }
+
+  // 获取效率统计
+  getAheadCount(): number {
+    return AppState.completedTasks.filter(t => {
+      if (!t.actualTime) return false;
+      return t.estimatedTime / t.actualTime > 1.1;
+    }).length;
+  }
+
+  getOnTimeCount(): number {
+    return AppState.completedTasks.filter(t => {
+      if (!t.actualTime) return false;
+      const ratio = t.estimatedTime / t.actualTime;
+      return ratio >= 0.9 && ratio <= 1.1;
+    }).length;
+  }
+
+  getDelayedCount(): number {
+    return AppState.completedTasks.filter(t => {
+      if (!t.actualTime) return false;
+      return t.estimatedTime / t.actualTime < 0.9;
+    }).length;
+  }
+
+  // 获取效率标签
+  getEfficiencyLabel(task: TaskItem): string {
+    if (!task.actualTime) return '未知';
+    const ratio = task.estimatedTime / task.actualTime;
+    if (ratio >= 0.9 && ratio <= 1.1) return '准时';
+    if (ratio < 0.9) return '延时';
+    return '提前';
+  }
+
+  // 辅助方法 - 直接从 AppState.completedTasks 计算
   getFilteredTasks(): TaskItem[] {
     const now = Date.now();
     const dayMs = 24 * 60 * 60 * 1000;
 
     switch (this.filterMode) {
       case 'week':
-        return this.completedTasks.filter(t => now - (t.completedTime || 0) <= 7 * dayMs);
+        return AppState.completedTasks.filter(t => now - (t.completedTime || 0) <= 7 * dayMs);
       case 'month':
-        return this.completedTasks.filter(t => now - (t.completedTime || 0) <= 30 * dayMs);
+        return AppState.completedTasks.filter(t => now - (t.completedTime || 0) <= 30 * dayMs);
       default:
-        return this.completedTasks;
+        return AppState.completedTasks;
     }
   }
 
   getTotalTime(): string {
-    const totalSeconds = this.completedTasks.reduce((sum, task) =>
+    const totalSeconds = AppState.completedTasks.reduce((sum, task) =>
       sum + (task.actualTime || 0), 0);
     return (totalSeconds / 3600).toFixed(1);
   }
 
   getAverageTime(): string {
-    if (this.completedTasks.length === 0) return '0';
-    const totalSeconds = this.completedTasks.reduce((sum, task) =>
+    if (AppState.completedTasks.length === 0) return '0';
+    const totalSeconds = AppState.completedTasks.reduce((sum, task) =>
       sum + (task.actualTime || 0), 0);
-    return Math.floor(totalSeconds / this.completedTasks.length / 60).toString();
+    return Math.floor(totalSeconds / AppState.completedTasks.length / 60).toString();
   }
 
   getEfficiencyRate(): string {
-    if (this.completedTasks.length === 0) return '0';
+    if (AppState.completedTasks.length === 0) return '0';
     let totalEfficiency = 0;
-    this.completedTasks.forEach(task => {
+    AppState.completedTasks.forEach(task => {
       if (task.actualTime && task.actualTime > 0) {
         totalEfficiency += (task.estimatedTime / task.actualTime) * 100;
       }
     });
-    return (totalEfficiency / this.completedTasks.length).toFixed(0);
+    return (totalEfficiency / AppState.completedTasks.length).toFixed(0);
   }
 
   getEfficiencyColor(task: TaskItem): ResourceColor {

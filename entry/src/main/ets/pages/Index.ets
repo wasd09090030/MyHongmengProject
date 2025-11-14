@@ -10,6 +10,7 @@ import { TaskItem, AppState } from '../models/TaskModel';
 import { TimerPage } from '../components/TimerPage';
 import { TaskBoardPage } from '../components/TaskBoardPage';
 import { ReviewPage } from '../components/ReviewPage';
+import { common } from '@kit.AbilityKit';
 
 @Entry
 @Component
@@ -17,6 +18,26 @@ struct Index {
   @State currentTabIndex: number = 0;
   @Provide('switchToTimerSignal') switchToTimerSignal: number = 0; // 使用数字信号触发切换
   @Provide('taskUpdateSignal') taskUpdateSignal: number = 0; // 任务更新信号
+  @State dataLoaded: boolean = false; // 数据加载状态
+
+  aboutToAppear() {
+    // 加载持久化数据
+    this.loadData();
+  }
+
+  async loadData() {
+    try {
+      const context = getContext(this) as common.UIAbilityContext;
+      await AppState.loadData(context);
+      this.dataLoaded = true;
+      // 触发一次更新信号,让所有页面刷新
+      this.taskUpdateSignal++;
+      console.info('Data loaded successfully in Index');
+    } catch (err) {
+      console.error('Failed to load data: ' + JSON.stringify(err));
+      this.dataLoaded = true; // 即使失败也显示UI
+    }
+  }
 
   // 切换到计时器页面并设置任务
   switchToTimer(task: TaskItem) {
@@ -28,6 +49,8 @@ struct Index {
   // 通知任务列表更新
   notifyTaskUpdate() {
     this.taskUpdateSignal++;
+    // 保存数据
+    AppState.saveAllData();
   }
 
   build() {
@@ -43,7 +66,7 @@ struct Index {
       .tabBar(this.TabBuilder(1, '专注任务', $r('sys.symbol.checkmark_circle_fill')))
 
       TabContent() {
-        ReviewPage();
+        ReviewPage({ updateSignal: this.taskUpdateSignal });
       }
       .tabBar(this.TabBuilder(2, '回顾分析', $r('sys.symbol.satellite_map_fill')))
     }

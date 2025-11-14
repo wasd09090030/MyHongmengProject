@@ -229,11 +229,15 @@ export struct TaskBoardPage {
     this.tasks = AppState.tasks;
     this.showAddDialog = false;
     this.resetDialog();
+    // 保存数据
+    AppState.saveAllData();
   }
 
   deleteTask(id: string) {
     AppState.tasks = AppState.tasks.filter(t => t.id !== id);
     this.tasks = AppState.tasks;
+    // 保存数据
+    AppState.saveAllData();
   }
 
   startFocus(task: TaskItem) {
