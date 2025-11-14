@@ -131,47 +131,6 @@ export class AppState {
     await DataStorage.init(context);
     AppState.tasks = await DataStorage.loadTasks();
     AppState.completedTasks = await DataStorage.loadCompletedTasks();
-    
-    // 如果没有数据,使用示例数据
-    if (AppState.tasks.length === 0) {
-      AppState.tasks = [
-        {
-          id: '1',
-          name: '完成ArkTS课程作业',
-          estimatedTime: 25 * 60,
-          status: 'pending'
-        },
-        {
-          id: '2',
-          name: '阅读技术文档30分钟',
-          estimatedTime: 30 * 60,
-          status: 'pending'
-        }
-      ];
-      await DataStorage.saveTasks(AppState.tasks);
-    }
-    
-    if (AppState.completedTasks.length === 0) {
-      AppState.completedTasks = [
-        {
-          id: 'c1',
-          name: '早晨运动',
-          estimatedTime: 20 * 60,
-          actualTime: 22 * 60,
-          completedTime: Date.now() - 2 * 60 * 60 * 1000,
-          status: 'completed'
-        },
-        {
-          id: 'c2',
-          name: '学习新技术',
-          estimatedTime: 45 * 60,
-          actualTime: 40 * 60,
-          completedTime: Date.now() - 5 * 60 * 60 * 1000,
-          status: 'completed'
-        }
-      ];
-      await DataStorage.saveCompletedTasks(AppState.completedTasks);
-    }
   }
 
   // 保存所有数据

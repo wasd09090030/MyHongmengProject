@@ -1,4 +1,4 @@
-import { TaskItem, AppState } from '../models/TaskModel';
+import { TaskItem, AppState, DataStorage } from '../models/TaskModel';
 
 // 时间分布数据接口
 interface TimeDistributionItem {
@@ -43,13 +43,26 @@ export struct ReviewPage {
 
   // 更新所有统计数据
   updateAllStatistics(): void {
+    console.info('=== updateAllStatistics START ===');
+    console.info('Before update - AppState.completedTasks.length: ' + AppState.completedTasks.length);
+    console.info('Before update - this.completedTasksList.length: ' + this.completedTasksList.length);
+    console.info('Before update - this.totalTime: ' + this.totalTime);
+    console.info('Before update - this.completedCount: ' + this.completedCount);
+    
     this.totalTime = this.calculateTotalTime();
     this.completedCount = AppState.completedTasks.length;
     this.averageTime = this.calculateAverageTime();
     this.efficiencyRate = this.calculateEfficiencyRate();
     this.completedTasksList = AppState.completedTasks.slice(); // 创建新数组触发ForEach更新
     this.forceRefresh++; // 触发强制刷新
-    console.info('ReviewPage: Statistics updated - totalTime=' + this.totalTime + ', count=' + this.completedCount + ', forceRefresh=' + this.forceRefresh);
+    
+    console.info('After update - this.totalTime: ' + this.totalTime);
+    console.info('After update - this.completedCount: ' + this.completedCount);
+    console.info('After update - this.averageTime: ' + this.averageTime);
+    console.info('After update - this.efficiencyRate: ' + this.efficiencyRate);
+    console.info('After update - this.completedTasksList.length: ' + this.completedTasksList.length);
+    console.info('After update - this.forceRefresh: ' + this.forceRefresh);
+    console.info('=== updateAllStatistics END ===');
   }
 
   build() {
@@ -139,6 +152,35 @@ export struct ReviewPage {
       Column({ space: 16 }) {
         // 刷新按钮
         Row({ space: 12 }) {
+          // 测试按钮：添加模拟任务
+          Button() {
+            Row({ space: 6 }) {
+              SymbolGlyph($r('sys.symbol.plus_circle'))
+                .fontSize(18)
+              Text('测试任务')
+                .fontSize(14)
+                .fontColor('#ff34c759')
+            }
+          }
+          .height(36)
+          .padding({ left: 16, right: 16 })
+          .backgroundColor('#F1F3F5')
+          .borderRadius(18)
+          .onClick(() => {
+            console.info('Adding test task with 1 hour duration');
+            const testTask: TaskItem = {
+              id: 'test_' + Date.now(),
+              name: '测试任务(1小时)',
+              estimatedTime: 3600,
+              actualTime: 3600,
+              completedTime: Date.now(),
+              status: 'completed'
+            };
+            AppState.completedTasks.push(testTask);
+            AppState.saveAllData();
+            this.updateAllStatistics();
+          })
+
           Blank()
           Button() {
             Row({ space: 6 }) {
@@ -153,8 +195,25 @@ export struct ReviewPage {
           .padding({ left: 16, right: 16 })
           .backgroundColor('#F1F3F5')
           .borderRadius(18)
-          .onClick(() => {
+          .onClick(async () => {
+            console.info('========================================');
+            console.info('ReviewPage: Manual refresh button clicked');
+            console.info('Before reload - AppState.completedTasks.length: ' + AppState.completedTasks.length);
+            
+            // 直接从存储重新加载已完成任务数据
+            AppState.completedTasks = await DataStorage.loadCompletedTasks();
+            AppState.tasks = await DataStorage.loadTasks();
+            
+            console.info('After reload - AppState.completedTasks.length: ' + AppState.completedTasks.length);
+            console.info('AppState.completedTasks content:');
+            AppState.completedTasks.forEach((task, index) => {
+              console.info(`  [${index}] ${task.name} - actual: ${task.actualTime}s, estimated: ${task.estimatedTime}s`);
+            });
+            
+            // 然后更新统计
             this.updateAllStatistics();
+            console.info('ReviewPage: Manual refresh completed');
+            console.info('========================================');
           })
         }
         .width('100%')
@@ -303,17 +362,78 @@ export struct ReviewPage {
         .margin({ top: 20, bottom: 16 })
 
       Row() {
-        this.MiniStatItem('完成任务', this.completedCount.toString(), '个', 'checkmark_seal_fill')
+        Column({ space: 8 }) {
+          SymbolGlyph($r('sys.symbol.checkmark_square_on_square_fill'))
+            .fontSize(24)
+            .fontColor(['#FFFFFFCC'])
+          
+          Text('完成任务')
+            .fontSize(12)
+            .fontColor('#FFFFFF99')
+          
+          Row({ space: 2 }) {
+            Text(this.completedCount.toString())
+              .fontSize(20)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(Color.White)
+            Text('个')
+              .fontSize(12)
+              .fontColor('#FFFFFFCC')
+          }
+        }
+        .layoutWeight(1)
+        
         Divider()
           .vertical(true)
           .height(40)
           .color('#FFFFFF22')
-        this.MiniStatItem('平均时长', this.averageTime, '分钟', 'timer')
+        
+        Column({ space: 8 }) {
+          SymbolGlyph($r('sys.symbol.timer'))
+            .fontSize(24)
+            .fontColor(['#FFFFFFCC'])
+          
+          Text('平均时长')
+            .fontSize(12)
+            .fontColor('#FFFFFF99')
+          
+          Row({ space: 2 }) {
+            Text(this.averageTime)
+              .fontSize(20)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(Color.White)
+            Text('分钟')
+              .fontSize(12)
+              .fontColor('#FFFFFFCC')
+          }
+        }
+        .layoutWeight(1)
+        
         Divider()
           .vertical(true)
           .height(40)
           .color('#FFFFFF22')
-        this.MiniStatItem('效率指数', this.efficiencyRate, '%', 'bolt_fill')
+        
+        Column({ space: 8 }) {
+          SymbolGlyph($r('sys.symbol.bolt_fill'))
+            .fontSize(24)
+            .fontColor(['#FFFFFFCC'])
+          
+          Text('效率指数')
+            .fontSize(12)
+            .fontColor('#FFFFFF99')
+          
+          Row({ space: 2 }) {
+            Text(this.efficiencyRate)
+              .fontSize(20)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(Color.White)
+            Text('%')
+              .fontSize(12)
+              .fontColor('#FFFFFFCC')
+          }
+        }
+        .layoutWeight(1)
       }
       .width('100%')
       .justifyContent(FlexAlign.SpaceEvenly)
@@ -331,30 +451,6 @@ export struct ReviewPage {
       offsetY: 8
     })
     .opacity(this.forceRefresh >= 0 ? 1 : 0) // 使用 forceRefresh 触发重新渲染
-  }
-
-  @Builder
-  MiniStatItem(title: string, value: string, unit: string, icon: string) {
-    Column({ space: 8 }) {
-      SymbolGlyph($r(`sys.symbol.${icon}`))
-        .fontSize(24)
-        .fontColor(['#FFFFFFCC'])
-      
-      Text(title)
-        .fontSize(12)
-        .fontColor('#FFFFFF99')
-      
-      Row({ space: 2 }) {
-        Text(value)
-          .fontSize(20)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(Color.White)
-        Text(unit)
-          .fontSize(12)
-          .fontColor('#FFFFFFCC')
-      }
-    }
-    .layoutWeight(1)
   }
 
   // 时间分布图
@@ -432,9 +528,50 @@ export struct ReviewPage {
       .width('100%')
 
       Row() {
-        this.EfficiencyStatItem('超预期完成', this.getAheadCount(), '#007DFF')
-        this.EfficiencyStatItem('准时完成', this.getOnTimeCount(), '#34C759')
-        this.EfficiencyStatItem('延时完成', this.getDelayedCount(), '#FF9500')
+        Column({ space: 8 }) {
+          Text(this.getAheadCount().toString())
+            .fontSize(28)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#007DFF')
+          
+          Text('超预期完成')
+            .fontSize(12)
+            .fontColor('#666666')
+        }
+        .layoutWeight(1)
+        .padding(12)
+        .backgroundColor('#F8F8F8')
+        .borderRadius(12)
+        
+        Column({ space: 8 }) {
+          Text(this.getOnTimeCount().toString())
+            .fontSize(28)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#34C759')
+          
+          Text('准时完成')
+            .fontSize(12)
+            .fontColor('#666666')
+        }
+        .layoutWeight(1)
+        .padding(12)
+        .backgroundColor('#F8F8F8')
+        .borderRadius(12)
+        
+        Column({ space: 8 }) {
+          Text(this.getDelayedCount().toString())
+            .fontSize(28)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#FF9500')
+          
+          Text('延时完成')
+            .fontSize(12)
+            .fontColor('#666666')
+        }
+        .layoutWeight(1)
+        .padding(12)
+        .backgroundColor('#F8F8F8')
+        .borderRadius(12)
       }
       .width('100%')
       .justifyContent(FlexAlign.SpaceBetween)
@@ -443,24 +580,6 @@ export struct ReviewPage {
     .padding(20)
     .backgroundColor(Color.White)
     .borderRadius(16)
-  }
-
-  @Builder
-  EfficiencyStatItem(label: string, count: number, color: string) {
-    Column({ space: 8 }) {
-      Text(count.toString())
-        .fontSize(28)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(color)
-      
-      Text(label)
-        .fontSize(12)
-        .fontColor('#666666')
-    }
-    .layoutWeight(1)
-    .padding(12)
-    .backgroundColor('#F8F8F8')
-    .borderRadius(12)
   }
 
   // 成就徽章墙
@@ -831,14 +950,18 @@ export struct ReviewPage {
   calculateTotalTime(): string {
     const totalSeconds = AppState.completedTasks.reduce((sum, task) =>
       sum + (task.actualTime || 0), 0);
-    return (totalSeconds / 3600).toFixed(1);
+    const result = (totalSeconds / 3600).toFixed(1);
+    console.info('calculateTotalTime: totalSeconds=' + totalSeconds + ', result=' + result);
+    return result;
   }
 
   calculateAverageTime(): string {
     if (AppState.completedTasks.length === 0) return '0';
     const totalSeconds = AppState.completedTasks.reduce((sum, task) =>
       sum + (task.actualTime || 0), 0);
-    return Math.floor(totalSeconds / AppState.completedTasks.length / 60).toString();
+    const result = Math.floor(totalSeconds / AppState.completedTasks.length / 60).toString();
+    console.info('calculateAverageTime: totalSeconds=' + totalSeconds + ', count=' + AppState.completedTasks.length + ', result=' + result);
+    return result;
   }
 
   calculateEfficiencyRate(): string {
