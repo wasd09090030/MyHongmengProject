@@ -8,6 +8,14 @@ export struct TaskBoardPage {
   @State newTaskName: string = '';
   @State newTaskMinutes: number = 25;
   onSwitchToTimer: (task: TaskItem) => void = () => {}; // 接收回调函数作为普通参数
+  
+  // 监听任务更新信号
+  @Consume('taskUpdateSignal') @Watch('onTaskUpdate') taskUpdateSignal: number;
+
+  // 任务更新时刷新列表
+  onTaskUpdate() {
+    this.tasks = AppState.tasks.slice(); // 创建新数组触发更新
+  }
 
   build() {
     Column() {

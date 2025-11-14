@@ -19,15 +19,40 @@ export struct TimerPage {
   private timerInterval: number = -1;
   private timerStartTime: number = 0; // 记录计时器开始时间,用于计算实际用时
 
+  // 当前任务(响应式)
+  @State currentTask: TaskItem | null = null;
+
   // 预设时长(秒)
   private presets: number[] = [5 * 60, 10 * 60, 25 * 60, 45 * 60];
+
+  // 监听来自父组件的切换信号
+  @Consume('switchToTimerSignal') @Watch('onTaskSwitch') switchToTimerSignal: number;
+  
+  // 任务完成回调
+  onTaskComplete: () => void = () => {};
 
   // 监听任务变化
   aboutToAppear() {
     // 检查是否有待启动的任务
-    if (AppState.currentTask && this.timerRemaining === 0) {
+    this.checkAndSetupTask();
+  }
+
+  // 当信号变化时调用
+  onTaskSwitch() {
+    this.checkAndSetupTask();
+  }
+
+  // 检查并设置任务
+  checkAndSetupTask() {
+    if (AppState.currentTask) {
       this.mode = 'timer';
       const task = AppState.currentTask;
+      this.currentTask = task; // 更新响应式状态
+      // 停止当前计时器
+      if (this.timerRunning) {
+        this.pauseTimer();
+      }
+      // 设置新的计时器时长
       this.setPresetTimer(task.estimatedTime);
       // 可选:自动开始计时
       // this.startTimer();
@@ -182,13 +207,13 @@ export struct TimerPage {
   TimerContent() {
     Column() {
       // 显示当前关联的任务(如果有)
-      if (AppState.currentTask) {
+      if (this.currentTask) {
         Row() {
           SymbolGlyph($r('sys.symbol.flag_fill'))
             .fontSize(20)
             .fontColor(['#007DFF'])
 
-          Text(`专注任务: ${AppState.currentTask.name}`)
+          Text(`专注任务: ${this.currentTask.name}`)
             .fontSize(16)
             .fontColor('#007DFF')
             .fontWeight(FontWeight.Medium)
@@ -343,6 +368,20 @@ export struct TimerPage {
         }
       }
       .justifyContent(FlexAlign.Center)
+
+      // 完成任务按钮(仅在有关联任务且计时器运行中时显示)
+      if (this.currentTask && (this.timerRunning || this.timerRemaining > 0)) {
+        Button('提前完成任务')
+          .width('80%')
+          .height(50)
+          .fontSize(16)
+          .type(ButtonType.Normal)
+          .backgroundColor('#34C759')
+          .fontColor(Color.White)
+          .borderRadius(25)
+          .margin({ top: 30 })
+          .onClick(() => this.completeTaskEarly())
+      }
     }
     .width('100%')
     .height('100%')
@@ -411,6 +450,8 @@ export struct TimerPage {
       AppState.completedTasks.push(task);
       AppState.tasks = AppState.tasks.filter(t => t.id !== task.id);
       AppState.currentTask = null;
+      this.currentTask = null; // 清除响应式状态
+      this.onTaskComplete(); // 通知任务列表更新
     }
   }
 
@@ -429,7 +470,34 @@ export struct TimerPage {
       AppState.completedTasks.push(task);
       AppState.tasks = AppState.tasks.filter(t => t.id !== task.id);
       AppState.currentTask = null;
+      this.currentTask = null; // 清除响应式状态
+      this.onTaskComplete(); // 通知任务列表更新
     }
+  }
+
+  completeTaskEarly() {
+    // 提前完成任务
+    this.timerRunning = false;
+    const actualUsedTime = Math.floor((Date.now() - this.timerStartTime) / 1000);
+    clearInterval(this.timerInterval);
+    
+    if (this.currentTask) {
+      const task = this.currentTask;
+      task.actualTime = actualUsedTime > 0 ? actualUsedTime : 0;
+      task.completedTime = Date.now();
+      task.status = 'completed';
+      AppState.completedTasks.push(task);
+      AppState.tasks = AppState.tasks.filter(t => t.id !== task.id);
+      AppState.currentTask = null;
+      this.currentTask = null;
+      this.onTaskComplete(); // 通知任务列表更新
+    }
+    
+    // 重置计时器
+    this.timerRemaining = 0;
+    this.timerHours = 0;
+    this.timerMinutes = 0;
+    this.timerSeconds = 0;
   }
 
   setPresetTimer(seconds: number) {

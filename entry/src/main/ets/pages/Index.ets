@@ -16,6 +16,7 @@ import { ReviewPage } from '../components/ReviewPage';
 struct Index {
   @State currentTabIndex: number = 0;
   @Provide('switchToTimerSignal') switchToTimerSignal: number = 0; // 使用数字信号触发切换
+  @Provide('taskUpdateSignal') taskUpdateSignal: number = 0; // 任务更新信号
 
   // 切换到计时器页面并设置任务
   switchToTimer(task: TaskItem) {
@@ -24,10 +25,15 @@ struct Index {
     this.switchToTimerSignal++; // 触发信号
   }
 
+  // 通知任务列表更新
+  notifyTaskUpdate() {
+    this.taskUpdateSignal++;
+  }
+
   build() {
     Tabs({ index: $$this.currentTabIndex, barPosition: BarPosition.End }) {
       TabContent() {
-        TimerPage();
+        TimerPage({ onTaskComplete: (): void => this.notifyTaskUpdate() });
       }
       .tabBar(this.TabBuilder(0, '计时工具', $r('sys.symbol.clock')))
 

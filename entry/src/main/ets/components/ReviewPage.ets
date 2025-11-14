@@ -5,8 +5,47 @@ import { TaskItem, AppState } from '../models/TaskModel';
 export struct ReviewPage {
   @State completedTasks: TaskItem[] = AppState.completedTasks;
   @State filterMode: 'all' | 'week' | 'month' = 'all';
+  @State totalTime: string = '0.0';
+  @State taskCount: string = '0';
+  @State averageTime: string = '0';
+  @State efficiencyRate: string = '0';
+  
+  // 监听任务更新信号
+  @Consume('taskUpdateSignal') taskUpdateSignal: number;
 
+  aboutToAppear() {
+    this.updateStatistics();
+  }
+
+  aboutToRecycle(): void {
+    // 组件即将被复用时调用
+    this.completedTasks = AppState.completedTasks.slice();
+    this.updateStatistics();
+  }
+
+  // 重写 build 方法
   build() {
+    // 通过读取 taskUpdateSignal 建立依赖,当它变化时触发重新渲染
+    let signalValue = this.taskUpdateSignal;
+    // 检查数据是否需要更新
+    let needsUpdate = AppState.completedTasks.length !== this.completedTasks.length ||
+                      (AppState.completedTasks.length > 0 && 
+                       AppState.completedTasks[AppState.completedTasks.length - 1] !== 
+                       this.completedTasks[this.completedTasks.length - 1]);
+    
+    if (needsUpdate) {
+      // 使用 setTimeout 异步更新状态,避免在 build 中直接修改状态
+      setTimeout(() => {
+        this.completedTasks = AppState.completedTasks.slice();
+        this.updateStatistics();
+      }, 0);
+    }
+    
+    this.buildContent();
+  }
+
+  @Builder
+  buildContent() {
     Column() {
       // 标题栏
       Row() {
@@ -90,6 +129,7 @@ export struct ReviewPage {
           .onClick(() => {
             AppState.completedTasks = [];
             this.completedTasks = [];
+            this.updateStatistics(); // 更新统计数据
           })
       }
     }
@@ -98,24 +138,32 @@ export struct ReviewPage {
     .backgroundColor('#F5F5F5')
   }
 
+  // 更新统计数据
+  updateStatistics() {
+    this.totalTime = this.getTotalTime();
+    this.taskCount = this.completedTasks.length.toString();
+    this.averageTime = this.getAverageTime();
+    this.efficiencyRate = this.getEfficiencyRate();
+  }
+
   @Builder
   StatisticsSummary() {
     Column() {
       Grid() {
         GridItem() {
-          this.StatCard('总时长', this.getTotalTime(), '小时')
+          this.StatCard('总时长', this.totalTime, '小时')
         }
 
         GridItem() {
-          this.StatCard('任务数', this.completedTasks.length.toString(), '个')
+          this.StatCard('任务数', this.taskCount, '个')
         }
 
         GridItem() {
-          this.StatCard('平均时长', this.getAverageTime(), '分钟')
+          this.StatCard('平均时长', this.averageTime, '分钟')
         }
 
         GridItem() {
-          this.StatCard('效率指数', this.getEfficiencyRate(), '%')
+          this.StatCard('效率指数', this.efficiencyRate, '%')
         }
       }
       .columnsTemplate('1fr 1fr')
