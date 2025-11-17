@@ -64,33 +64,51 @@ export struct TimerPage {
       // 标题栏
       Row() {
         Text(this.mode === 'stopwatch' ? '秒表' : '倒计时')
-          .fontSize(28)
+          .fontSize(32)
           .fontWeight(FontWeight.Bold)
-          .margin({ left: 20, top: 20, bottom: 10 })
+          .fontColor('#1A1A1A')
       }
       .width('100%')
+      .padding({ left: 24, right: 24, top: 20, bottom: 16 })
 
       // 模式切换
-      Row() {
+      Row({ space: 12 }) {
         Button('秒表')
-          .type(this.mode === 'stopwatch' ? ButtonType.Normal : ButtonType.Capsule)
+          .fontSize(16)
+          .height(44)
+          .layoutWeight(1)
+          .type(ButtonType.Normal)
           .backgroundColor(this.mode === 'stopwatch' ? '#007DFF' : '#F1F3F5')
-          .fontColor(this.mode === 'stopwatch' ? Color.White : Color.Black)
+          .fontColor(this.mode === 'stopwatch' ? Color.White : '#333333')
+          .borderRadius(12)
+          .shadow(this.mode === 'stopwatch' ? {
+            radius: 8,
+            color: '#007DFF33',
+            offsetY: 4
+          } : null)
           .onClick(() => {
             this.switchMode('stopwatch');
           })
 
         Button('倒计时')
-          .type(this.mode === 'timer' ? ButtonType.Normal : ButtonType.Capsule)
+          .fontSize(16)
+          .height(44)
+          .layoutWeight(1)
+          .type(ButtonType.Normal)
           .backgroundColor(this.mode === 'timer' ? '#007DFF' : '#F1F3F5')
-          .fontColor(this.mode === 'timer' ? Color.White : Color.Black)
+          .fontColor(this.mode === 'timer' ? Color.White : '#333333')
+          .borderRadius(12)
+          .shadow(this.mode === 'timer' ? {
+            radius: 8,
+            color: '#007DFF33',
+            offsetY: 4
+          } : null)
           .onClick(() => {
             this.switchMode('timer');
           })
       }
       .width('90%')
-      .justifyContent(FlexAlign.SpaceEvenly)
-      .margin({ top: 10, bottom: 20 })
+      .margin({ bottom: 20 })
 
       // 内容区域
       if (this.mode === 'stopwatch') {
@@ -109,93 +127,140 @@ export struct TimerPage {
   StopwatchContent() {
     Column() {
       // 大数字显示
-      Text(this.formatStopwatchTime())
-        .fontSize(56)
-        .fontWeight(FontWeight.Bold)
-        .fontFamily('monospace')
-        .margin({ top: 40, bottom: 40 })
+      Column() {
+        Text(this.formatStopwatchTime())
+          .fontSize(64)
+          .fontWeight(FontWeight.Bold)
+          .fontFamily('monospace')
+          .fontColor('#1A1A1A')
+          .letterSpacing(4)
+      }
+      .width('100%')
+      .padding({ top: 60, bottom: 60 })
+      .justifyContent(FlexAlign.Center)
 
       // 控制按钮
-      Row() {
+      Row({ space: 24 }) {
         if (!this.stopwatchRunning && this.stopwatchTime === 0) {
           Button('开始')
-            .width(120)
-            .height(120)
-            .fontSize(20)
+            .width(140)
+            .height(140)
+            .fontSize(22)
+            .fontWeight(FontWeight.Medium)
             .type(ButtonType.Circle)
             .backgroundColor('#34C759')
+            .shadow({
+              radius: 16,
+              color: '#34C75933',
+              offsetY: 8
+            })
             .onClick(() => this.startStopwatch())
         } else if (this.stopwatchRunning) {
           Button('暂停')
-            .width(100)
-            .height(100)
-            .fontSize(18)
+            .width(120)
+            .height(120)
+            .fontSize(20)
+            .fontWeight(FontWeight.Medium)
             .type(ButtonType.Circle)
             .backgroundColor('#FF3B30')
+            .shadow({
+              radius: 12,
+              color: '#FF3B3033',
+              offsetY: 6
+            })
             .onClick(() => this.pauseStopwatch())
 
           Button('计次')
-            .width(100)
-            .height(100)
-            .fontSize(18)
+            .width(120)
+            .height(120)
+            .fontSize(20)
+            .fontWeight(FontWeight.Medium)
             .type(ButtonType.Circle)
             .backgroundColor('#007DFF')
+            .shadow({
+              radius: 12,
+              color: '#007DFF33',
+              offsetY: 6
+            })
             .onClick(() => this.recordLap())
-            .margin({ left: 30 })
         } else {
           Button('继续')
-            .width(100)
-            .height(100)
-            .fontSize(18)
+            .width(120)
+            .height(120)
+            .fontSize(20)
+            .fontWeight(FontWeight.Medium)
             .type(ButtonType.Circle)
             .backgroundColor('#34C759')
+            .shadow({
+              radius: 12,
+              color: '#34C75933',
+              offsetY: 6
+            })
             .onClick(() => this.startStopwatch())
 
           Button('复位')
-            .width(100)
-            .height(100)
-            .fontSize(18)
+            .width(120)
+            .height(120)
+            .fontSize(20)
+            .fontWeight(FontWeight.Medium)
             .type(ButtonType.Circle)
             .backgroundColor('#8E8E93')
+            .shadow({
+              radius: 12,
+              color: '#8E8E9333',
+              offsetY: 6
+            })
             .onClick(() => this.resetStopwatch())
-            .margin({ left: 30 })
         }
       }
       .justifyContent(FlexAlign.Center)
-      .margin({ bottom: 30 })
+      .margin({ bottom: 40 })
 
       // 圈数列表
       if (this.laps.length > 0) {
-        List({ space: 8 }) {
-          ForEach(this.laps.slice().reverse(), (lap: LapRecord) => {
-            ListItem() {
-              Row() {
-                Text(`计次 ${lap.index}`)
-                  .fontSize(16)
-                  .fontColor('#333333')
+        Column() {
+          Text('计次记录')
+            .fontSize(18)
+            .fontWeight(FontWeight.Medium)
+            .fontColor('#666666')
+            .width('90%')
+            .margin({ bottom: 12 })
 
-                Blank()
+          List({ space: 8 }) {
+            ForEach(this.laps.slice().reverse(), (lap: LapRecord) => {
+              ListItem() {
+                Row() {
+                  Text(`计次 ${lap.index}`)
+                    .fontSize(16)
+                    .fontColor('#333333')
+                    .fontWeight(FontWeight.Medium)
 
-                Text(this.formatMilliseconds(lap.lapTime))
-                  .fontSize(16)
-                  .fontColor('#666666')
-                  .margin({ right: 20 })
+                  Blank()
 
-                Text(this.formatMilliseconds(lap.time))
-                  .fontSize(16)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor('#007DFF')
+                  Text(this.formatMilliseconds(lap.lapTime))
+                    .fontSize(15)
+                    .fontColor('#666666')
+                    .fontFamily('monospace')
+                    .margin({ right: 20 })
+
+                  Text(this.formatMilliseconds(lap.time))
+                    .fontSize(16)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor('#007DFF')
+                    .fontFamily('monospace')
+                }
+                .width('100%')
+                .padding({ left: 20, right: 20, top: 16, bottom: 16 })
+                .backgroundColor(Color.White)
+                .borderRadius(12)
               }
-              .width('100%')
-              .padding(15)
-              .backgroundColor(Color.White)
-              .borderRadius(8)
-            }
-          })
+            })
+          }
+          .width('90%')
+          .layoutWeight(1)
         }
-        .width('90%')
+        .width('100%')
         .layoutWeight(1)
-        .margin({ top: 10 })
       }
     }
     .width('100%')
@@ -208,110 +273,146 @@ export struct TimerPage {
     Column() {
       // 显示当前关联的任务(如果有)
       if (this.currentTask) {
-        Row() {
+        Row({ space: 12 }) {
           SymbolGlyph($r('sys.symbol.flag_fill'))
-            .fontSize(20)
+            .fontSize(24)
             .fontColor(['#007DFF'])
 
-          Text(`专注任务: ${this.currentTask.name}`)
-            .fontSize(16)
-            .fontColor('#007DFF')
-            .fontWeight(FontWeight.Medium)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .layoutWeight(1)
-            .margin({ left: 8 })
+          Column({ space: 4 }) {
+            Text('当前专注任务')
+              .fontSize(12)
+              .fontColor('#999999')
+            
+            Text(this.currentTask.name)
+              .fontSize(16)
+              .fontColor('#007DFF')
+              .fontWeight(FontWeight.Medium)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
         }
         .width('90%')
-        .padding(12)
+        .padding({ left: 16, right: 16, top: 14, bottom: 14 })
         .backgroundColor('#E8F4FF')
-        .borderRadius(8)
-        .margin({ top: 10, bottom: 10 })
+        .borderRadius(12)
+        .margin({ top: 8, bottom: 16 })
       }
 
       // 预设快速计时
       if (!this.timerRunning && this.timerRemaining === 0) {
-        Text('快速设置')
-          .fontSize(16)
-          .fontColor('#666666')
-          .margin({ top: 20, bottom: 10 })
+        Column({ space: 12 }) {
+          Text('快速设置')
+            .fontSize(16)
+            .fontWeight(FontWeight.Medium)
+            .fontColor('#666666')
+            .margin({ top: 12 })
 
-        Row() {
-          ForEach(this.presets, (preset: number) => {
-            Button(`${preset / 60}分钟`)
-              .fontSize(14)
-              .type(ButtonType.Capsule)
-              .backgroundColor('#E8F4FF')
-              .fontColor('#007DFF')
-              .onClick(() => this.setPresetTimer(preset))
-          })
+          Row({ space: 10 }) {
+            ForEach(this.presets, (preset: number) => {
+              Button(`${preset / 60}分钟`)
+                .fontSize(15)
+                .height(40)
+                .layoutWeight(1)
+                .type(ButtonType.Normal)
+                .backgroundColor('#E8F4FF')
+                .fontColor('#007DFF')
+                .borderRadius(10)
+                .onClick(() => this.setPresetTimer(preset))
+            })
+          }
+          .width('90%')
         }
-        .width('90%')
-        .justifyContent(FlexAlign.SpaceEvenly)
+        .width('100%')
         .margin({ bottom: 20 })
 
-        Divider().width('90%').margin({ top: 10, bottom: 10 })
+        Divider()
+          .width('85%')
+          .color('#E5E5E5')
+          .margin({ top: 16, bottom: 16 })
       }
 
       // 时间显示或设置
       if (this.timerRunning || this.timerRemaining > 0) {
         // 运行中显示倒计时
-        Text(this.formatTimerTime())
-          .fontSize(56)
-          .fontWeight(FontWeight.Bold)
-          .fontFamily('monospace')
-          .margin({ top: 60, bottom: 60 })
+        Column() {
+          Text(this.formatTimerTime())
+            .fontSize(72)
+            .fontWeight(FontWeight.Bold)
+            .fontFamily('monospace')
+            .fontColor(this.timerRemaining <= 60 && this.timerRunning ? '#FF3B30' : '#1A1A1A')
+            .letterSpacing(6)
+            .animation({
+              duration: 300,
+              curve: Curve.EaseInOut
+            })
+        }
+        .width('100%')
+        .padding({ top: 80, bottom: 80 })
+        .justifyContent(FlexAlign.Center)
       } else {
         // 设置界面
-        Row() {
-          Column() {
+        Row({ space: 8 }) {
+          Column({ space: 8 }) {
             Text('时')
               .fontSize(14)
               .fontColor('#999999')
             TextInput({ text: this.timerHours.toString() })
-              .width(60)
-              .height(80)
-              .fontSize(32)
+              .width(70)
+              .height(90)
+              .fontSize(36)
+              .fontWeight(FontWeight.Medium)
               .textAlign(TextAlign.Center)
               .type(InputType.Number)
+              .backgroundColor('#F8F8F8')
+              .borderRadius(12)
               .onChange((value: string) => {
                 this.timerHours = Math.max(0, Math.min(23, parseInt(value) || 0));
               })
           }
 
           Text(':')
-            .fontSize(40)
-            .margin({ left: 10, right: 10 })
+            .fontSize(48)
+            .fontColor('#CCCCCC')
+            .margin({ top: 20 })
 
-          Column() {
+          Column({ space: 8 }) {
             Text('分')
               .fontSize(14)
               .fontColor('#999999')
             TextInput({ text: this.timerMinutes.toString() })
-              .width(60)
-              .height(80)
-              .fontSize(32)
+              .width(70)
+              .height(90)
+              .fontSize(36)
+              .fontWeight(FontWeight.Medium)
               .textAlign(TextAlign.Center)
               .type(InputType.Number)
+              .backgroundColor('#F8F8F8')
+              .borderRadius(12)
               .onChange((value: string) => {
                 this.timerMinutes = Math.max(0, Math.min(59, parseInt(value) || 0));
               })
           }
 
           Text(':')
-            .fontSize(40)
-            .margin({ left: 10, right: 10 })
+            .fontSize(48)
+            .fontColor('#CCCCCC')
+            .margin({ top: 20 })
 
-          Column() {
+          Column({ space: 8 }) {
             Text('秒')
               .fontSize(14)
               .fontColor('#999999')
             TextInput({ text: this.timerSeconds.toString() })
-              .width(60)
-              .height(80)
-              .fontSize(32)
+              .width(70)
+              .height(90)
+              .fontSize(36)
+              .fontWeight(FontWeight.Medium)
               .textAlign(TextAlign.Center)
               .type(InputType.Number)
+              .backgroundColor('#F8F8F8')
+              .borderRadius(12)
               .onChange((value: string) => {
                 this.timerSeconds = Math.max(0, Math.min(59, parseInt(value) || 0));
               })
@@ -321,65 +422,101 @@ export struct TimerPage {
       }
 
       // 控制按钮
-      Row() {
+      Row({ space: 24 }) {
         if (!this.timerRunning && this.timerRemaining === 0) {
           Button('开始')
-            .width(120)
-            .height(120)
-            .fontSize(20)
+            .width(140)
+            .height(140)
+            .fontSize(22)
+            .fontWeight(FontWeight.Medium)
             .type(ButtonType.Circle)
             .backgroundColor('#34C759')
             .enabled(this.timerHours + this.timerMinutes + this.timerSeconds > 0)
+            .opacity(this.timerHours + this.timerMinutes + this.timerSeconds > 0 ? 1 : 0.4)
+            .shadow({
+              radius: 16,
+              color: '#34C75933',
+              offsetY: 8
+            })
             .onClick(() => this.startTimer())
         } else if (this.timerRunning) {
           Button('暂停')
-            .width(100)
-            .height(100)
-            .fontSize(18)
+            .width(120)
+            .height(120)
+            .fontSize(20)
+            .fontWeight(FontWeight.Medium)
             .type(ButtonType.Circle)
             .backgroundColor('#FF9500')
+            .shadow({
+              radius: 12,
+              color: '#FF950033',
+              offsetY: 6
+            })
             .onClick(() => this.pauseTimer())
 
           Button('取消')
-            .width(100)
-            .height(100)
-            .fontSize(18)
+            .width(120)
+            .height(120)
+            .fontSize(20)
+            .fontWeight(FontWeight.Medium)
             .type(ButtonType.Circle)
             .backgroundColor('#FF3B30')
+            .shadow({
+              radius: 12,
+              color: '#FF3B3033',
+              offsetY: 6
+            })
             .onClick(() => this.cancelTimer())
-            .margin({ left: 30 })
         } else {
           Button('继续')
-            .width(100)
-            .height(100)
-            .fontSize(18)
+            .width(120)
+            .height(120)
+            .fontSize(20)
+            .fontWeight(FontWeight.Medium)
             .type(ButtonType.Circle)
             .backgroundColor('#34C759')
+            .shadow({
+              radius: 12,
+              color: '#34C75933',
+              offsetY: 6
+            })
             .onClick(() => this.startTimer())
 
           Button('取消')
-            .width(100)
-            .height(100)
-            .fontSize(18)
+            .width(120)
+            .height(120)
+            .fontSize(20)
+            .fontWeight(FontWeight.Medium)
             .type(ButtonType.Circle)
             .backgroundColor('#8E8E93')
+            .shadow({
+              radius: 12,
+              color: '#8E8E9333',
+              offsetY: 6
+            })
             .onClick(() => this.cancelTimer())
-            .margin({ left: 30 })
         }
       }
       .justifyContent(FlexAlign.Center)
+      .margin({ bottom: 20 })
 
       // 完成任务按钮(仅在有关联任务且计时器运行中时显示)
       if (this.currentTask && (this.timerRunning || this.timerRemaining > 0)) {
         Button('提前完成任务')
           .width('80%')
           .height(50)
-          .fontSize(16)
+          .fontSize(17)
+          .fontWeight(FontWeight.Medium)
           .type(ButtonType.Normal)
           .backgroundColor('#34C759')
           .fontColor(Color.White)
           .borderRadius(25)
-          .margin({ top: 30 })
+          .shadow({
+            radius: 12,
+            color: '#34C75933',
+            offsetY: 6
+          })
+          .margin({ top: 24 })
           .onClick(() => this.completeTaskEarly())
       }
     }

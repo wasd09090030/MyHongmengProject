@@ -10,7 +10,9 @@ import { TaskItem, AppState } from '../models/TaskModel';
 import { TimerPage } from '../components/TimerPage';
 import { TaskBoardPage } from '../components/TaskBoardPage';
 import { ReviewPage } from '../components/ReviewPage';
+import { UserManager } from '../models/UserModel';
 import { common } from '@kit.AbilityKit';
+import router from '@ohos.router';
 
 @Entry
 @Component
@@ -19,24 +21,44 @@ struct Index {
   @Provide('switchToTimerSignal') switchToTimerSignal: number = 0; // 使用数字信号触发切换
   @Provide('taskUpdateSignal') taskUpdateSignal: number = 0; // 任务更新信号 - 改用@Provide
   @State dataLoaded: boolean = false; // 数据加载状态
+  @State currentUser: string = ''; // 当前用户
 
   aboutToAppear() {
-    // 加载持久化数据
-    this.loadData();
+    this.initializeApp();
   }
 
-  async loadData() {
+  async initializeApp() {
     try {
+      this.dataLoaded = false;
       const context = getContext(this) as common.UIAbilityContext;
+      await UserManager.init(context);
+      const loggedIn = await UserManager.isLoggedIn();
+      if (!loggedIn) {
+        router.replaceUrl({ url: 'pages/Login' });
+        return;
+      }
+
+      const username = await UserManager.getCurrentUser();
+      this.currentUser = username ? username : '';
+
       await AppState.loadData(context);
       this.dataLoaded = true;
-      // 触发一次更新信号,让所有页面刷新
       this.taskUpdateSignal++;
-      console.info('Data loaded successfully in Index');
+      console.info('Index initialized for user:', this.currentUser);
     } catch (err) {
-      console.error('Failed to load data: ' + JSON.stringify(err));
-      this.dataLoaded = true; // 即使失败也显示UI
+      console.error('Init app error:', JSON.stringify(err));
+      this.dataLoaded = true;
     }
+  }
+
+  // 退出登录
+  async handleLogout() {
+    await UserManager.logout();
+    this.currentUser = '';
+    this.dataLoaded = false;
+    this.currentTabIndex = 0;
+    router.replaceUrl({ url: 'pages/Login' });
+    console.info('User logged out');
   }
 
   // 切换到计时器页面并设置任务
@@ -53,27 +75,80 @@ struct Index {
   }
 
   build() {
-    Tabs({ index: $$this.currentTabIndex, barPosition: BarPosition.End }) {
-      TabContent() {
-        TimerPage({ onTaskComplete: (): void => this.notifyTaskUpdate() });
-      }
-      .tabBar(this.TabBuilder(0, '计时工具', $r('sys.symbol.clock')))
+    Column() {
+      if (!this.dataLoaded) {
+        LoadingProgress()
+          .width(40)
+          .height(40)
+          .color('#007DFF')
+        Text('加载数据中...')
+          .fontSize(14)
+          .fontColor('#666666')
+          .margin({ top: 12 })
+      } else {
+        // 顶部用户信息栏
+        Row() {
+          Row({ space: 8 }) {
+            SymbolGlyph($r('sys.symbol.person_crop_circle_fill'))
+              .fontSize(20)
+              .fontColor(['#007DFF'])
+            
+            Text(this.currentUser)
+              .fontSize(16)
+              .fontColor('#333333')
+              .fontWeight(FontWeight.Medium)
+          }
+          .layoutWeight(1)
 
-      TabContent() {
-        TaskBoardPage({ onSwitchToTimer: (task: TaskItem): void => this.switchToTimer(task) });
-      }
-      .tabBar(this.TabBuilder(1, '专注任务', $r('sys.symbol.checkmark_circle_fill')))
+          Button('退出登录')
+            .fontSize(14)
+            .height(32)
+            .padding({ left: 16, right: 16 })
+            .type(ButtonType.Normal)
+            .backgroundColor('#FF3B30')
+            .borderRadius(16)
+            .onClick(() => {
+              this.handleLogout();
+            })
+        }
+        .width('100%')
+        .padding({ left: 20, right: 20, top: 12, bottom: 12 })
+        .backgroundColor(Color.White)
+        .shadow({
+          radius: 4,
+          color: '#10000000',
+          offsetY: 2
+        })
 
-      TabContent() {
-        ReviewPage();
+        // 主内容 - Tabs
+        Tabs({ index: $$this.currentTabIndex, barPosition: BarPosition.End }) {
+          TabContent() {
+            TimerPage({ onTaskComplete: (): void => this.notifyTaskUpdate() });
+          }
+          .tabBar(this.TabBuilder(0, '计时工具', $r('sys.symbol.clock')))
+
+          TabContent() {
+            TaskBoardPage({ onSwitchToTimer: (task: TaskItem): void => this.switchToTimer(task) });
+          }
+          .tabBar(this.TabBuilder(1, '专注任务', $r('sys.symbol.checkmark_circle_fill')))
+
+          TabContent() {
+            ReviewPage();
+          }
+          .tabBar(this.TabBuilder(2, '回顾分析', $r('sys.symbol.satellite_map_fill')))
+        }
+        .barMode(BarMode.Fixed)
+        .animationDuration(300)
+        .onChange((index: number) => {
+          this.currentTabIndex = index;
+        })
+        .layoutWeight(1)
       }
-      .tabBar(this.TabBuilder(2, '回顾分析', $r('sys.symbol.satellite_map_fill')))
     }
-    .barMode(BarMode.Fixed)
-    .animationDuration(300)
-    .onChange((index: number) => {
-      this.currentTabIndex = index;
-    })
+    .width('100%')
+    .height('100%')
+    .justifyContent(this.dataLoaded ? FlexAlign.Start : FlexAlign.Center)
+    .backgroundColor('#F5F5F5')
   }
 
   @Builder
