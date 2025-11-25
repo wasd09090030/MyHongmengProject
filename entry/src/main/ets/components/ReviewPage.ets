@@ -12,7 +12,7 @@ import { ReviewToolbar, FilterChip } from './review/ReviewToolbar';
 // ==================== P3: 回顾分析页面 ====================
 @Component
 export struct ReviewPage {
-  @State filterMode: 'all' | 'week' | 'month' = 'all';
+
   @State selectedTab: number = 0; // 0: 成就, 1: 历史
   
   // 监听任务更新信号 - 改用@Consume从父组件接收
@@ -429,9 +429,9 @@ export struct ReviewPage {
     console.info('Adding test task with 1 hour duration');
     const testTask: TaskItem = {
       id: 'test_' + Date.now(),
-      name: '测试任务(1小时)',
+      name: '测试任务(45分钟/1小时)',
       estimatedTime: 3600,
-      actualTime: 3600,
+      actualTime: 2700,
       completedTime: Date.now(),
       status: 'completed'
     };
@@ -440,21 +440,14 @@ export struct ReviewPage {
     this.updateAllStatistics();
   }
 
+
+
   // 历史视图
   @Builder
   HistoryView() {
     Column() {
-      // 筛选选项
-      Row({ space: 12 }) {
-        FilterChip('全部', 'all', this.filterMode, (mode) => { this.filterMode = mode; })
-        FilterChip('本周', 'week', this.filterMode, (mode) => { this.filterMode = mode; })
-        FilterChip('本月', 'month', this.filterMode, (mode) => { this.filterMode = mode; })
-      }
-      .width('100%')
-      .padding({ left: 20, right: 20, top: 12, bottom: 12 })
-
       // 历史记录列表
-      if (ReviewViewModel.getFilteredTasks(this.completedTasksList, this.filterMode).length === 0) {
+      if (this.completedTasksList.length === 0) {
         Column({ space: 16 }) {
           SymbolGlyph($r('sys.symbol.calendar_badge_clock'))
             .fontSize(80)
@@ -474,7 +467,7 @@ export struct ReviewPage {
       } else {
         List({ space: 12 }) {
           ForEach(
-            ReviewViewModel.getFilteredTasks(this.completedTasksList, this.filterMode),
+            this.completedTasksList,
             (task: TaskItem, index: number) => {
               ListItem() {
                 EnhancedHistoryCard(task, index, this.completedTasksList.length)

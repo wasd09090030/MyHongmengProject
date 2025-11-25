@@ -6,7 +6,6 @@
 
 [![HarmonyOS](https://img.shields.io/badge/HarmonyOS-API%2015-blue)](https://developer.harmonyos.com/)
 [![ArkTS](https://img.shields.io/badge/ArkTS-5.0.3.135-green)](https://developer.harmonyos.com/cn/docs/documentation/doc-guides-V3/arkts-get-started-0000001504769321-V3)
-[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 *专注管理时间 · 高效完成任务 · 数据驱动分析*
 
@@ -208,47 +207,22 @@ export class AppState {
 
 ## 🚧 待实现功能
 
-- [ ] 数据持久化 (Preferences)
+
 - [ ] 完成提示音/振动
 - [ ] 任务编辑功能
 - [ ] 暗色主题
 - [ ] 统计图表增强
 - [ ] 数据导出功能
 
----
 
-## 🤝 参与贡献
 
-欢迎提交 Issue 和 Pull Request!
-
-1. Fork 本项目
-2. 创建特性分支 (`git checkout -b feature/AmazingFeature`)
-3. 提交更改 (`git commit -m 'Add some AmazingFeature'`)
-4. 推送到分支 (`git push origin feature/AmazingFeature`)
-5. 开启 Pull Request
-
----
-
-## 📄 开源协议
-
-本项目采用 [MIT](https://opensource.org/licenses/MIT) 协议开源。
-
----
 
 ## 🙏 致谢
 
 - 感谢 HarmonyOS 团队提供优秀的开发平台
 - 感谢所有贡献者和使用者的支持
 
----
 
-## 📞 联系方式
-
-- 📧 Email: [项目邮箱]
-- 🐛 Issues: [GitHub Issues]
-- 📖 文档: 查看本项目的 docs 目录
-
----
 
 <div align="center">
 
@@ -256,6 +230,6 @@ export class AppState {
 
 Made with ❤️ for HarmonyOS
 
-*最后更新: 2025年11月11日*
+*最后更新: 2025年11月20日*
 
 </div>

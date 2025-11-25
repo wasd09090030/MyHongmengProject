@@ -3,7 +3,7 @@
  * 负责用户认证和数据持久化
  */
 
-import preferences from '@ohos.data.preferences';
+import { preferences } from '@kit.ArkData';
 
 // 用户信息接口
 export interface UserInfo {

@@ -143,9 +143,9 @@ export struct TimerPage {
       Row({ space: 24 }) {
         if (!this.stopwatchRunning && this.stopwatchTime === 0) {
           Button('开始')
-            .width(140)
-            .height(140)
-            .fontSize(22)
+            .width(80)
+            .height(80)
+            .fontSize(16)
             .fontWeight(FontWeight.Medium)
             .type(ButtonType.Circle)
             .backgroundColor('#34C759')
@@ -157,9 +157,9 @@ export struct TimerPage {
             .onClick(() => this.startStopwatch())
         } else if (this.stopwatchRunning) {
           Button('暂停')
-            .width(120)
-            .height(120)
-            .fontSize(20)
+            .width(80)
+            .height(80)
+            .fontSize(16)
             .fontWeight(FontWeight.Medium)
             .type(ButtonType.Circle)
             .backgroundColor('#FF3B30')
@@ -171,9 +171,9 @@ export struct TimerPage {
             .onClick(() => this.pauseStopwatch())
 
           Button('计次')
-            .width(120)
-            .height(120)
-            .fontSize(20)
+            .width(80)
+            .height(80)
+            .fontSize(16)
             .fontWeight(FontWeight.Medium)
             .type(ButtonType.Circle)
             .backgroundColor('#007DFF')
@@ -185,9 +185,9 @@ export struct TimerPage {
             .onClick(() => this.recordLap())
         } else {
           Button('继续')
-            .width(120)
-            .height(120)
-            .fontSize(20)
+            .width(80)
+            .height(80)
+            .fontSize(16)
             .fontWeight(FontWeight.Medium)
             .type(ButtonType.Circle)
             .backgroundColor('#34C759')
@@ -199,9 +199,9 @@ export struct TimerPage {
             .onClick(() => this.startStopwatch())
 
           Button('复位')
-            .width(120)
-            .height(120)
-            .fontSize(20)
+            .width(80)
+            .height(80)
+            .fontSize(16)
             .fontWeight(FontWeight.Medium)
             .type(ButtonType.Circle)
             .backgroundColor('#8E8E93')
@@ -422,12 +422,12 @@ export struct TimerPage {
       }
 
       // 控制按钮
-      Row({ space: 24 }) {
+      Row({ space: 16 }) {
         if (!this.timerRunning && this.timerRemaining === 0) {
           Button('开始')
-            .width(140)
-            .height(140)
-            .fontSize(22)
+            .width(80)
+            .height(80)
+            .fontSize(16)
             .fontWeight(FontWeight.Medium)
             .type(ButtonType.Circle)
             .backgroundColor('#34C759')
@@ -441,9 +441,9 @@ export struct TimerPage {
             .onClick(() => this.startTimer())
         } else if (this.timerRunning) {
           Button('暂停')
-            .width(120)
-            .height(120)
-            .fontSize(20)
+            .width(80)
+            .height(80)
+            .fontSize(16)
             .fontWeight(FontWeight.Medium)
             .type(ButtonType.Circle)
             .backgroundColor('#FF9500')
@@ -455,9 +455,9 @@ export struct TimerPage {
             .onClick(() => this.pauseTimer())
 
           Button('取消')
-            .width(120)
-            .height(120)
-            .fontSize(20)
+            .width(80)
+            .height(80)
+            .fontSize(16)
             .fontWeight(FontWeight.Medium)
             .type(ButtonType.Circle)
             .backgroundColor('#FF3B30')
@@ -469,9 +469,9 @@ export struct TimerPage {
             .onClick(() => this.cancelTimer())
         } else {
           Button('继续')
-            .width(120)
-            .height(120)
-            .fontSize(20)
+            .width(80)
+            .height(80)
+            .fontSize(16)
             .fontWeight(FontWeight.Medium)
             .type(ButtonType.Circle)
             .backgroundColor('#34C759')
@@ -483,9 +483,9 @@ export struct TimerPage {
             .onClick(() => this.startTimer())
 
           Button('取消')
-            .width(120)
-            .height(120)
-            .fontSize(20)
+            .width(80)
+            .height(80)
+            .fontSize(16)
             .fontWeight(FontWeight.Medium)
             .type(ButtonType.Circle)
             .backgroundColor('#8E8E93')
@@ -504,7 +504,7 @@ export struct TimerPage {
       if (this.currentTask && (this.timerRunning || this.timerRemaining > 0)) {
         Button('提前完成任务')
           .width('80%')
-          .height(50)
+          .height(35)
           .fontSize(17)
           .fontWeight(FontWeight.Medium)
           .type(ButtonType.Normal)
